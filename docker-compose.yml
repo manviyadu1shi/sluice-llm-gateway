@@ -78,6 +78,8 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
       MODELS_CONFIG: /app/config/models.yaml
       LIMITER_FAIL_MODE: ${LIMITER_FAIL_MODE:-open}
+      SEMANTIC_CACHE: ${SEMANTIC_CACHE:-false}
+      SEMANTIC_THRESHOLD: ${SEMANTIC_THRESHOLD:-0.95}
     extra_hosts:
       - "host.docker.internal:host-gateway"  # Ollama runs natively on the host
     deploy:

@@ -1,0 +1,52 @@
+{"a": "What is the capital of France?", "b": "What's the capital city of France?", "label": "same", "kind": "paraphrase"}
+{"a": "How do I reverse a list in Python?", "b": "What is the way to reverse a Python list?", "label": "same", "kind": "paraphrase"}
+{"a": "Explain what a circuit breaker is in software.", "b": "Can you explain the circuit breaker pattern in software?", "label": "same", "kind": "paraphrase"}
+{"a": "How many days are there in a leap year?", "b": "How many days does a leap year have?", "label": "same", "kind": "paraphrase"}
+{"a": "What is the boiling point of water at sea level?", "b": "At sea level, at what temperature does water boil?", "label": "same", "kind": "paraphrase"}
+{"a": "Translate \"good morning\" into Spanish.", "b": "How do you say \"good morning\" in Spanish?", "label": "same", "kind": "paraphrase"}
+{"a": "Who wrote Pride and Prejudice?", "b": "Who is the author of Pride and Prejudice?", "label": "same", "kind": "paraphrase"}
+{"a": "What does HTTP status code 404 mean?", "b": "What is the meaning of the HTTP 404 status code?", "label": "same", "kind": "paraphrase"}
+{"a": "Give me a summary of the causes of World War I.", "b": "Summarize the causes of the First World War.", "label": "same", "kind": "paraphrase"}
+{"a": "How do I create a virtual environment in Python?", "b": "How can I make a Python virtual environment?", "label": "same", "kind": "paraphrase"}
+{"a": "What is the difference between TCP and UDP?", "b": "How does TCP differ from UDP?", "label": "same", "kind": "paraphrase"}
+{"a": "Convert 100 degrees Fahrenheit to Celsius.", "b": "What is 100 \u00b0F in Celsius?", "label": "same", "kind": "paraphrase"}
+{"a": "What are the health benefits of drinking green tea?", "b": "What health benefits does green tea have?", "label": "same", "kind": "paraphrase"}
+{"a": "How do I reset my password?", "b": "How can I reset my password?", "label": "same", "kind": "paraphrase"}
+{"a": "Write a haiku about autumn.", "b": "Compose a haiku about autumn.", "label": "same", "kind": "paraphrase"}
+{"a": "What is the time complexity of binary search?", "b": "What's the big-O complexity of binary search?", "label": "same", "kind": "paraphrase"}
+{"a": "Recommend a good book on machine learning for beginners.", "b": "Can you suggest a beginner-friendly machine learning book?", "label": "same", "kind": "paraphrase"}
+{"a": "Why is the sky blue?", "b": "What makes the sky appear blue?", "label": "same", "kind": "paraphrase"}
+{"a": "How do I undo the last git commit?", "b": "How can I undo my most recent git commit?", "label": "same", "kind": "paraphrase"}
+{"a": "What is the population of Japan?", "b": "How many people live in Japan?", "label": "same", "kind": "paraphrase"}
+{"a": "How long should I boil an egg for a soft yolk?", "b": "For a soft-boiled egg, how many minutes should I boil it?", "label": "same", "kind": "paraphrase"}
+{"a": "Explain recursion to a five-year-old.", "b": "How would you explain recursion to a 5 year old?", "label": "same", "kind": "paraphrase"}
+{"a": "What is the refund policy for cancelled orders?", "b": "What's your refund policy if I cancel my order?", "label": "same", "kind": "paraphrase"}
+{"a": "List the planets in our solar system.", "b": "Name the planets of the solar system.", "label": "same", "kind": "paraphrase"}
+{"a": "How do I center a div in CSS?", "b": "What's the way to center a div using CSS?", "label": "same", "kind": "paraphrase"}
+{"a": "What is the capital of France?", "b": "What is the capital of Germany?", "label": "different", "kind": "one fact changed"}
+{"a": "How do I reverse a list in Python?", "b": "How do I sort a list in Python?", "label": "different", "kind": "one fact changed"}
+{"a": "What is 15% of 200?", "b": "What is 20% of 200?", "label": "different", "kind": "number changed"}
+{"a": "Convert 100 degrees Fahrenheit to Celsius.", "b": "Convert 100 degrees Celsius to Fahrenheit.", "label": "different", "kind": "direction reversed"}
+{"a": "Who wrote Pride and Prejudice?", "b": "Who wrote Sense and Sensibility?", "label": "different", "kind": "one fact changed"}
+{"a": "What does HTTP status code 404 mean?", "b": "What does HTTP status code 500 mean?", "label": "different", "kind": "number changed"}
+{"a": "How do I create a virtual environment in Python?", "b": "How do I delete a virtual environment in Python?", "label": "different", "kind": "opposite action"}
+{"a": "What is the difference between TCP and UDP?", "b": "What is the difference between HTTP and HTTPS?", "label": "different", "kind": "same topic"}
+{"a": "Is it safe to eat raw eggs?", "b": "Is it safe to eat raw chicken?", "label": "different", "kind": "one fact changed"}
+{"a": "How do I reset my password?", "b": "How do I change my username?", "label": "different", "kind": "same topic"}
+{"a": "Write a haiku about autumn.", "b": "Write a haiku about spring.", "label": "different", "kind": "one fact changed"}
+{"a": "What is the time complexity of binary search?", "b": "What is the time complexity of quicksort?", "label": "different", "kind": "one fact changed"}
+{"a": "Translate \"good morning\" into Spanish.", "b": "Translate \"good morning\" into French.", "label": "different", "kind": "one fact changed"}
+{"a": "What is the population of Japan?", "b": "What is the population of China?", "label": "different", "kind": "one fact changed"}
+{"a": "How do I undo the last git commit?", "b": "How do I amend the last git commit message?", "label": "different", "kind": "same topic"}
+{"a": "Why is the sky blue?", "b": "Why is the ocean blue?", "label": "different", "kind": "one fact changed"}
+{"a": "What are the side effects of ibuprofen?", "b": "What are the side effects of paracetamol?", "label": "different", "kind": "one fact changed"}
+{"a": "How do I center a div in CSS?", "b": "How do I center text in CSS?", "label": "different", "kind": "one fact changed"}
+{"a": "What is the boiling point of water at sea level?", "b": "What is the freezing point of water at sea level?", "label": "different", "kind": "opposite"}
+{"a": "Should I invest in stocks or bonds?", "b": "Should I invest in stocks or real estate?", "label": "different", "kind": "one fact changed"}
+{"a": "What is the refund policy for cancelled orders?", "b": "What is the shipping policy for international orders?", "label": "different", "kind": "same topic"}
+{"a": "List the planets in our solar system.", "b": "List the moons of Jupiter.", "label": "different", "kind": "same topic"}
+{"a": "Explain recursion to a five-year-old.", "b": "Explain recursion to a computer science student.", "label": "different", "kind": "different audience"}
+{"a": "What's the weather like in London today?", "b": "What's the weather like in London tomorrow?", "label": "different", "kind": "one fact changed"}
+{"a": "How many days are there in a leap year?", "b": "How many weeks are there in a year?", "label": "different", "kind": "same topic"}
+{"a": "How do I bake sourdough bread?", "b": "What is the capital of Australia?", "label": "different", "kind": "unrelated"}
+{"a": "What is a good name for a cat?", "b": "How do I configure a firewall on Linux?", "label": "different", "kind": "unrelated"}

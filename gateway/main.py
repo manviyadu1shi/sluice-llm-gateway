@@ -31,6 +31,7 @@ from core.provider_stats import ProviderStats
 from core.redis_client import make_redis
 from core.router import RetryPolicy, Router
 from core.scheduler import FairScheduler
+from core.semantic_cache import Embedder, SemanticCache
 from gateway import routes_admin, routes_batch, routes_chat
 from gateway.settings import Settings
 
@@ -64,11 +65,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.limiter = TokenLimiter(app.state.redis, settings.limiter_fail_mode)
     app.state.cache = ResponseCache(app.state.redis, settings.cache_ttl_s)
+    app.state.semantic_cache = None
+    if settings.semantic_cache:
+        app.state.semantic_cache = SemanticCache(
+            app.state.redis, settings.semantic_threshold, ttl_s=settings.cache_ttl_s
+        )
+        app.state.embedder = Embedder(app.state.http, settings.embeddings_url)
     app.state.scheduler = FairScheduler(app.state.redis)
     publisher = asyncio.create_task(
         publish_breakers(app.state.redis, app.state.breakers, f"gateway-{INSTANCE_ID}")
     )
-    logger.info("gateway %s ready with models: %s", INSTANCE_ID, ", ".join(app.state.models))
+    logger.info(
+        "gateway %s ready with models: %s (semantic cache %s)",
+        INSTANCE_ID,
+        ", ".join(app.state.models),
+        f"on, threshold {settings.semantic_threshold}" if settings.semantic_cache else "off",
+    )
     try:
         yield
     finally:

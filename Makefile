@@ -1,4 +1,4 @@
-.PHONY: up down logs ps seed test test-unit test-integration chaos bench lint fmt
+.PHONY: up down logs ps seed test test-unit test-integration chaos bench semantic-eval lint fmt
 
 up:  ## build and start everything, wait until healthy
 	docker compose up -d --build --wait
@@ -29,6 +29,9 @@ chaos:  ## break things on purpose and check the system copes (needs `make up`)
 
 bench:  ## measure against the mock provider and write docs/benchmarks.md (needs `make up`)
 	uv run python -m loadtest.bench
+
+semantic-eval:  ## measure the semantic cache's false-hit rate -> docs/semantic-cache-eval.md
+	uv run python -m loadtest.semantic_eval
 
 lint:
 	uv run ruff check .

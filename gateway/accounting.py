@@ -34,6 +34,7 @@ class RequestAccount:
         prompt_tokens: int = 0,
         completion_tokens: int = 0,
         cache_hit: bool = False,
+        cache_kind: str = "cache",
     ) -> None:
         """status is one of: ok, error, rate_limited."""
         if self._settled:
@@ -43,7 +44,7 @@ class RequestAccount:
             await self.state.limiter.reconcile(self.reservation, prompt_tokens + completion_tokens)
 
         if cache_hit:
-            provider, cost = "cache", Decimal(0)
+            provider, cost = cache_kind, Decimal(0)  # "cache" or "semantic-cache"
         elif served is not None:
             provider, cost = served.provider, cost_usd(served, prompt_tokens, completion_tokens)
         else:

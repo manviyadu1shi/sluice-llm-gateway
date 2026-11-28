@@ -24,6 +24,9 @@ class Settings:
     limiter_fail_mode: str
     default_max_tokens: int
     cache_ttl_s: int
+    semantic_cache: bool
+    semantic_threshold: float
+    embeddings_url: str
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -49,4 +52,7 @@ class Settings:
             limiter_fail_mode=fail_mode,
             default_max_tokens=int(os.getenv("DEFAULT_MAX_TOKENS", "256")),
             cache_ttl_s=int(os.getenv("CACHE_TTL_S", "3600")),
+            semantic_cache=os.getenv("SEMANTIC_CACHE", "false").lower() in ("1", "true", "yes"),
+            semantic_threshold=float(os.getenv("SEMANTIC_THRESHOLD", "0.95")),
+            embeddings_url=os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434/v1"),
         )
