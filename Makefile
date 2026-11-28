@@ -1,9 +1,10 @@
-.PHONY: up down logs ps test test-unit test-integration lint fmt
+.PHONY: up down logs ps seed test test-unit test-integration chaos bench lint fmt
 
 up:  ## build and start everything, wait until healthy
 	docker compose up -d --build --wait
+	@echo "Gateway: http://localhost:8000   Dashboard: http://localhost:8501"
 
-down:  ## stop everything (keeps the Postgres volume)
+down:  ## stop everything (keeps the Postgres and Redis volumes)
 	docker compose down
 
 logs:
@@ -12,6 +13,9 @@ logs:
 ps:
 	docker compose ps
 
+seed:  ## create the heavy / light / tiny-quota teams and print API keys
+	uv run python -m gateway.seed
+
 test: test-unit test-integration
 
 test-unit:
@@ -19,6 +23,12 @@ test-unit:
 
 test-integration:  ## needs `make up` first
 	uv run pytest tests/integration -q
+
+chaos:  ## break things on purpose and check the system copes (needs `make up`)
+	uv run python -m chaos.run_all
+
+bench:  ## measure against the mock provider and write docs/benchmarks.md (needs `make up`)
+	uv run python -m loadtest.bench
 
 lint:
 	uv run ruff check .

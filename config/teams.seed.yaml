@@ -1,0 +1,22 @@
+# Fake teams for demos, the load test and the dashboard. Created by `make seed`
+# (or automatically by the load test) through the gateway's admin API.
+#
+#   heavy       lots of traffic, a large quota
+#   light       occasional traffic; weight 2, so its batch jobs get twice the share
+#   tiny-quota  a deliberately small per-minute limit, to show 429s
+
+teams:
+  - name: heavy
+    tokens_per_minute: 5000000
+    monthly_token_budget: 1000000000
+    scheduling_weight: 1
+
+  - name: light
+    tokens_per_minute: 500000
+    monthly_token_budget: 100000000
+    scheduling_weight: 2
+
+  - name: tiny-quota
+    tokens_per_minute: 600
+    monthly_token_budget: 1000000
+    scheduling_weight: 1

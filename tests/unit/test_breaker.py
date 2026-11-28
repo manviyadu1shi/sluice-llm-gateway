@@ -117,3 +117,11 @@ def test_snapshot_and_registry() -> None:
     assert snap["a"]["seconds_until_probe"] > 0
     registry.reset()
     assert registry.snapshot()["a"]["state"] == "closed"
+
+
+def test_snapshot_reports_half_open_once_the_open_period_has_passed() -> None:
+    breaker, clock = make()
+    fail(breaker, 5)
+    assert breaker.snapshot()["state"] == "open"
+    clock.advance(20)
+    assert breaker.snapshot()["state"] == "half_open"  # before any call arrives

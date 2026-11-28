@@ -97,10 +97,13 @@ class CircuitBreaker:
         now = self._clock()
         recent = sum(1 for t in self._failures if now - t <= self.window_s)
         retry_in = 0.0
-        if self._state is State.OPEN:
+        state = self._state
+        if state is State.OPEN:
             retry_in = max(0.0, self.open_s - (now - self._opened_at))
+            if retry_in == 0.0:
+                state = State.HALF_OPEN  # the next call will be the probe
         return {
-            "state": self._state.value,
+            "state": state.value,
             "recent_failures": recent,
             "seconds_until_probe": round(retry_in, 1),
         }

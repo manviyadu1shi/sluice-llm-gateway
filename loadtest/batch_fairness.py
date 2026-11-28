@@ -5,10 +5,10 @@ Scenario: team "heavy" submits a 1000-prompt job; once it is running, team
 Timings are read from chunk completion timestamps in Postgres.
 
 Run against the Compose stack:
-    uv run python loadtest/batch_fairness.py
+    uv run python -m loadtest.batch_fairness
 To compare with first-come-first-served, restart the workers in fifo mode first:
     SCHEDULER_MODE=fifo docker compose up -d worker
-    uv run python loadtest/batch_fairness.py
+    uv run python -m loadtest.batch_fairness
     docker compose up -d worker            # back to fair
 
 All numbers are from the mock provider, not a real model.
@@ -83,36 +83,59 @@ async def wait_done(client: httpx.AsyncClient, auth: dict, job_id: str, min_chun
     raise TimeoutError(job_id)
 
 
-async def main() -> None:
+async def run_scenario() -> dict[str, float]:
+    """Run the scenario once against whatever scheduler mode the workers use."""
     async with httpx.AsyncClient(base_url=GATEWAY, timeout=60) as client:
         await httpx.AsyncClient().post(f"{MOCK_B}/admin/behavior", json={"latency_ms": LATENCY_MS})
-        heavy, light = await new_key(client, "heavy"), await new_key(client, "light")
-        heavy_job = (
-            await client.post(
-                "/v1/batches?model=mock-b", content=batch_file(HEAVY_PROMPTS, "h"), headers=heavy
-            )
-        ).json()
-        await wait_done(client, heavy, heavy_job["id"], 3)
-        light_job = (
-            await client.post(
-                "/v1/batches?model=mock-b", content=batch_file(LIGHT_PROMPTS, "l"), headers=light
-            )
-        ).json()
-        await wait_done(client, light, light_job["id"], 1)
-        await wait_done(client, heavy, heavy_job["id"], heavy_job["chunks"]["total"])
-        await httpx.AsyncClient().post(f"{MOCK_B}/admin/behavior", json={})
+        try:
+            heavy, light = await new_key(client, "heavy"), await new_key(client, "light")
+            heavy_job = (
+                await client.post(
+                    "/v1/batches?model=mock-b",
+                    content=batch_file(HEAVY_PROMPTS, "h"),
+                    headers=heavy,
+                )
+            ).json()
+            await wait_done(client, heavy, heavy_job["id"], 3)
+            light_job = (
+                await client.post(
+                    "/v1/batches?model=mock-b",
+                    content=batch_file(LIGHT_PROMPTS, "l"),
+                    headers=light,
+                )
+            ).json()
+            await wait_done(client, light, light_job["id"], 1)
+            await wait_done(client, heavy, heavy_job["id"], heavy_job["chunks"]["total"])
+        finally:
+            await httpx.AsyncClient().post(f"{MOCK_B}/admin/behavior", json={})
 
     conn = await asyncpg.connect(DATABASE_URL)
     row = await conn.fetchrow(TIMINGS_SQL, heavy_job["id"], light_job["id"])
     await conn.close()
-    print(f"heavy job: {HEAVY_PROMPTS} prompts in {row['heavy_chunks']} chunks")
-    print(f"light job: {LIGHT_PROMPTS} prompts in 1 chunk (mock-b, {LATENCY_MS} ms per prompt)")
-    print(f"light job finished {float(row['light_wait_s']):.2f}s after it was submitted")
+    return {
+        "heavy_prompts": HEAVY_PROMPTS,
+        "heavy_chunks": row["heavy_chunks"],
+        "light_prompts": LIGHT_PROMPTS,
+        "latency_ms": LATENCY_MS,
+        "light_wait_s": float(row["light_wait_s"]),
+        "heavy_done_at_submit": row["heavy_done_at_submit"],
+        "heavy_done_when_light_finished": row["heavy_done_when_light_finished"],
+        "heavy_total_s": float(row["heavy_total_s"]),
+    }
+
+
+async def main() -> None:
+    r = await run_scenario()
+    print(f"heavy job: {r['heavy_prompts']} prompts in {r['heavy_chunks']} chunks")
     print(
-        f"heavy chunks done: {row['heavy_done_at_submit']} when light was submitted, "
-        f"{row['heavy_done_when_light_finished']} when light finished"
+        f"light job: {r['light_prompts']} prompts in 1 chunk (mock-b, {r['latency_ms']} ms/prompt)"
     )
-    print(f"heavy job total time: {float(row['heavy_total_s']):.2f}s")
+    print(f"light job finished {r['light_wait_s']:.2f}s after it was submitted")
+    print(
+        f"heavy chunks done: {r['heavy_done_at_submit']} when light was submitted, "
+        f"{r['heavy_done_when_light_finished']} when light finished"
+    )
+    print(f"heavy job total time: {r['heavy_total_s']:.2f}s")
 
 
 if __name__ == "__main__":

@@ -12,6 +12,10 @@ at runtime through `POST /admin/behavior`:
     down             if true, always answer HTTP 503
 
 POST replaces the whole behavior, so `POST /admin/behavior {}` resets to healthy.
+
+`GET /admin/stats` counts chat requests received by HTTP status, so chaos scripts
+can check what the gateway actually sent (for example, that a 429 is not retried).
+`POST /admin/stats/reset` zeroes the counters.
 """
 
 import asyncio
@@ -19,6 +23,7 @@ import os
 import random
 import time
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -46,6 +51,7 @@ class Behavior(BaseModel):
 
 
 app.state.behavior = Behavior()
+app.state.stats = Counter()
 
 
 @app.get("/healthz")
@@ -64,12 +70,25 @@ async def set_behavior(behavior: Behavior) -> Behavior:
     return behavior
 
 
+@app.get("/admin/stats")
+async def get_stats() -> dict[str, Any]:
+    stats: Counter[str] = app.state.stats
+    return {"requests": sum(stats.values()), "by_status": dict(stats)}
+
+
+@app.post("/admin/stats/reset")
+async def reset_stats() -> dict[str, Any]:
+    app.state.stats = Counter()
+    return {"requests": 0, "by_status": {}}
+
+
 @app.get("/v1/models")
 async def list_models() -> dict[str, Any]:
     return {"object": "list", "data": [{"id": PROVIDER_NAME, "object": "model"}]}
 
 
 def _error(status: int, message: str, headers: dict[str, str] | None = None) -> JSONResponse:
+    app.state.stats[str(status)] += 1
     body = {"error": {"message": message, "type": "mock_error", "code": status}}
     return JSONResponse(body, status_code=status, headers=headers)
 
@@ -107,6 +126,7 @@ async def chat_completions(request: Request) -> Any:
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
     created = int(time.time())
 
+    app.state.stats["200"] += 1
     if not body.get("stream"):
         return {
             "id": completion_id,

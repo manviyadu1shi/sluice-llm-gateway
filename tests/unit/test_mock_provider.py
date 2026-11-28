@@ -68,3 +68,15 @@ async def test_empty_post_resets_behavior(client: httpx.AsyncClient) -> None:
 async def test_invalid_behavior_is_rejected(client: httpx.AsyncClient) -> None:
     resp = await client.post("/admin/behavior", json={"error_rate": 2})
     assert resp.status_code == 422
+
+
+async def test_stats_count_requests_by_status(client: httpx.AsyncClient) -> None:
+    await client.post("/admin/stats/reset")
+    await client.post("/v1/chat/completions", json=CHAT)
+    await client.post("/admin/behavior", json={"rate_limit_rate": 1.0})
+    await client.post("/v1/chat/completions", json=CHAT)
+    await client.post("/v1/chat/completions", json=CHAT)
+    assert (await client.get("/admin/stats")).json() == {
+        "requests": 3,
+        "by_status": {"200": 1, "429": 2},
+    }

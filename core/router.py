@@ -22,6 +22,7 @@ Used by the gateway and (later) the batch workers, so it has no FastAPI imports.
 import asyncio
 import logging
 import random
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -120,6 +121,7 @@ class Router:
         policy: RetryPolicy = RetryPolicy(),
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rand: Callable[[], float] = random.random,
+        on_attempt: Callable[[str, str, float], None] | None = None,
     ) -> None:
         self.models = models
         self.http = http
@@ -127,6 +129,12 @@ class Router:
         self.policy = policy
         self._sleep = sleep
         self._rand = rand
+        self._on_attempt = on_attempt  # (provider, outcome, latency_ms) for statistics
+
+    def _note(self, attempts: list[Attempt], provider: str, outcome: str, started: float) -> None:
+        attempts.append(Attempt(provider, outcome))
+        if self._on_attempt is not None:
+            self._on_attempt(provider, outcome, (time.monotonic() - started) * 1000)
 
     def chain(self, model_name: str) -> list[ModelConfig]:
         first = self.models[model_name]
@@ -150,19 +158,21 @@ class Router:
             breaker = self.breakers.get(model.provider)
             upstream = {**payload, "model": model.upstream_model}
             for try_number in range(self.policy.max_retries + 1):
+                started = time.monotonic()
                 if not breaker.allow():
-                    attempts.append(Attempt(model.provider, "breaker_open"))
+                    self._note(attempts, model.provider, "breaker_open", started)
                     break
                 try:
                     async with asyncio.timeout(self.policy.attempt_timeout_s):
                         result = await call_once(model, upstream)
-                except ProviderClientError:
+                except ProviderClientError as exc:
                     breaker.record_success()  # the provider is alive; the request is bad
+                    self._note(attempts, model.provider, f"http_{exc.status_code}", started)
                     raise
                 except (_Retryable, httpx.TimeoutException, TimeoutError) as exc:
                     outcome = str(exc) if isinstance(exc, _Retryable) else "timeout"
                     breaker.record_failure()
-                    attempts.append(Attempt(model.provider, outcome))
+                    self._note(attempts, model.provider, outcome, started)
                     if try_number < self.policy.max_retries:
                         await self._sleep(self.backoff_s(try_number))
                         continue
@@ -170,10 +180,10 @@ class Router:
                 except (_Failover, httpx.TransportError) as exc:
                     outcome = str(exc) if isinstance(exc, _Failover) else "connect_error"
                     breaker.record_failure()
-                    attempts.append(Attempt(model.provider, outcome))
+                    self._note(attempts, model.provider, outcome, started)
                     break
                 breaker.record_success()
-                attempts.append(Attempt(model.provider, "ok"))
+                self._note(attempts, model.provider, "ok", started)
                 result.attempts = attempts
                 if len(attempts) > 1:
                     logger.info("served by %s after %s", model.provider, attempts[:-1])

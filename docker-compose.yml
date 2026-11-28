@@ -116,6 +116,29 @@ services:
         condition: service_healthy  # the gateway has applied the migrations
     mem_limit: 256m
 
+  dashboard:
+    <<: *python-service
+    command: ["streamlit", "run", "dashboard/app.py", "--server.port", "8501",
+              "--server.address", "0.0.0.0", "--server.headless", "true",
+              "--browser.gatherUsageStats", "false"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sluice}:${POSTGRES_PASSWORD:-sluice}@postgres:5432/${POSTGRES_DB:-sluice}
+      REDIS_URL: redis://redis:6379/0
+      GATEWAY_URL: http://gateway:8000  # Docker DNS spreads requests over both replicas
+      MODELS_CONFIG: /app/config/models.yaml
+      PYTHONPATH: /app
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 512m
+
 volumes:
   pgdata:
   redisdata:

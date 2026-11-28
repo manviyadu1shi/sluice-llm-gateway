@@ -57,6 +57,17 @@ async def create_team(body: TeamCreate, request: Request) -> TeamOut:
     return TeamOut(id=str(row["id"]), **body.model_dump())
 
 
+@router.get("/teams")
+async def list_teams(request: Request) -> list[TeamOut]:
+    rows = await request.app.state.db.fetch(
+        """
+        SELECT id, name, tokens_per_minute, monthly_token_budget, scheduling_weight
+        FROM teams ORDER BY created_at
+        """
+    )
+    return [TeamOut(**{**dict(r), "id": str(r["id"])}) for r in rows]
+
+
 @router.post("/keys", status_code=201)
 async def create_key(body: KeyCreate, request: Request) -> KeyOut:
     db = request.app.state.db

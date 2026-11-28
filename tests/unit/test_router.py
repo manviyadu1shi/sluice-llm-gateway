@@ -218,3 +218,12 @@ async def test_stream_does_not_fail_over_after_first_token() -> None:
             pass
     await stream.aclose()
     assert script.calls == ["a"]
+
+
+async def test_every_attempt_is_reported_for_statistics() -> None:
+    seen: list[tuple[str, str]] = []
+    script = Script(a=[httpx.Response(429)], b=[httpx.Response(500), ok()])
+    router = make_router(script)
+    router._on_attempt = lambda provider, outcome, ms: seen.append((provider, outcome))
+    await router.complete("a", PAYLOAD)
+    assert seen == [("a", "http_429"), ("b", "http_500"), ("b", "ok")]

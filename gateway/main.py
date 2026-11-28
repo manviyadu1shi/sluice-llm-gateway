@@ -27,6 +27,7 @@ from core.db import create_pool, run_migrations
 from core.ledger import Ledger
 from core.limiter import TokenLimiter
 from core.models_config import load_models
+from core.provider_stats import ProviderStats
 from core.redis_client import make_redis
 from core.router import RetryPolicy, Router
 from core.scheduler import FairScheduler
@@ -59,6 +60,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.http,
         app.state.breakers,
         RetryPolicy(max_retries=settings.max_retries, attempt_timeout_s=settings.total_timeout_s),
+        on_attempt=ProviderStats(app.state.redis).record,
     )
     app.state.limiter = TokenLimiter(app.state.redis, settings.limiter_fail_mode)
     app.state.cache = ResponseCache(app.state.redis, settings.cache_ttl_s)
