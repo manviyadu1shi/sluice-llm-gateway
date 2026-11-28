@@ -27,6 +27,17 @@ models:
     priority: 2
     fallback: [ollama]
 
+  # mock-a with no fallback: for clients that want the cheap model or nothing.
+  # Shares mock-a's circuit breaker, because breakers are per provider.
+  - name: mock-a-direct
+    provider: mock-a
+    base_url: http://mock-a:8000/v1
+    upstream_model: mock-a
+    input_price_per_1k: 0.0005
+    output_price_per_1k: 0.0015
+    priority: 4
+    fallback: []
+
   - name: ollama
     provider: ollama
     base_url: http://host.docker.internal:11434/v1

@@ -21,8 +21,8 @@ from core.cache import is_cacheable, make_cache_key
 from core.limiter import LimiterUnavailable, Reservation, retry_after_header
 from core.models_config import ModelConfig
 from core.router import AllProvidersFailed, ProviderClientError
-from core.tokens import estimate_prompt_tokens
-from gateway.accounting import RequestAccount, usage_tokens
+from core.tokens import completion_usage, estimate_prompt_tokens
+from gateway.accounting import RequestAccount
 from gateway.auth import Caller, require_api_key
 from gateway.schemas import ChatRequest, build_upstream_payload
 from gateway.streaming import stream_chat
@@ -84,7 +84,7 @@ async def chat_completions(
         cached = await state.cache.get(cache_key)
         if cached is not None:
             headers.update({"X-Cache": "HIT", "X-Provider": "cache"})
-            prompt, completion = usage_tokens(cached, messages)
+            prompt, completion = completion_usage(cached, messages)
             await account.settle("ok", None, prompt, completion, cache_hit=True)
             return JSONResponse(cached, headers=headers)
     else:
@@ -121,7 +121,7 @@ async def chat_completions(
 
     # 5. settle
     headers["X-Provider"] = result.model.provider
-    prompt, completion = usage_tokens(result.data, messages)
+    prompt, completion = completion_usage(result.data, messages)
     await account.settle("ok", result.model, prompt, completion)
     if cache_key is not None:
         await state.cache.set(cache_key, result.data)

@@ -5,16 +5,14 @@ On shutdown, pending ledger writes are drained before the pool is closed so no
 usage events are dropped.
 
 Circuit breakers live in this process's memory. A background task copies their
-state to Redis every few seconds (`sluice:breakers:<instance>`, expiring after
-10 s) so the dashboard can show every replica's view without calling each one.
+state to Redis every few seconds (see `core.breaker.publish_breakers`) so the
+dashboard can show every replica's view without calling each one.
 """
 
 import asyncio
 import contextlib
-import json
 import logging
 import socket
-import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -23,34 +21,22 @@ import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from core.breaker import BreakerRegistry
+from core.breaker import BreakerRegistry, publish_breakers
 from core.cache import ResponseCache
+from core.db import create_pool, run_migrations
 from core.ledger import Ledger
 from core.limiter import TokenLimiter
 from core.models_config import load_models
 from core.redis_client import make_redis
 from core.router import RetryPolicy, Router
-from gateway import routes_admin, routes_chat
-from gateway.db import create_pool, run_migrations
+from core.scheduler import FairScheduler
+from gateway import routes_admin, routes_batch, routes_chat
 from gateway.settings import Settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("gateway")
 
 INSTANCE_ID = socket.gethostname()
-BREAKER_PUBLISH_EVERY_S = 2.0
-BREAKER_KEY_TTL_S = 10
-
-
-async def publish_breakers(app: FastAPI) -> None:
-    key = f"sluice:breakers:{INSTANCE_ID}"
-    while True:
-        snapshot = {"instance": INSTANCE_ID, "at": time.time(), **app.state.breakers.snapshot()}
-        try:
-            await app.state.redis.set(key, json.dumps(snapshot), ex=BREAKER_KEY_TTL_S)
-        except Exception as exc:  # dashboards are best effort
-            logger.debug("could not publish breaker state: %s", exc)
-        await asyncio.sleep(BREAKER_PUBLISH_EVERY_S)
 
 
 @asynccontextmanager
@@ -76,7 +62,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.limiter = TokenLimiter(app.state.redis, settings.limiter_fail_mode)
     app.state.cache = ResponseCache(app.state.redis, settings.cache_ttl_s)
-    publisher = asyncio.create_task(publish_breakers(app))
+    app.state.scheduler = FairScheduler(app.state.redis)
+    publisher = asyncio.create_task(
+        publish_breakers(app.state.redis, app.state.breakers, f"gateway-{INSTANCE_ID}")
+    )
     logger.info("gateway %s ready with models: %s", INSTANCE_ID, ", ".join(app.state.models))
     try:
         yield
@@ -93,6 +82,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Sluice gateway", lifespan=lifespan)
 app.include_router(routes_admin.router)
 app.include_router(routes_chat.router)
+app.include_router(routes_batch.router)
 
 
 @app.middleware("http")

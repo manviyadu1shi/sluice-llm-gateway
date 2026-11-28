@@ -7,7 +7,6 @@ place means no path can forget to refund a reservation or skip the ledger.
 
 import time
 from decimal import Decimal
-from typing import Any
 
 from fastapi import Request
 
@@ -15,22 +14,7 @@ from core.ledger import UsageEvent
 from core.limiter import Reservation
 from core.models_config import ModelConfig
 from core.pricing import cost_usd
-from core.tokens import estimate_prompt_tokens, estimate_text_tokens
 from gateway.auth import Caller
-
-
-def usage_tokens(data: dict[str, Any], messages: list[dict[str, Any]]) -> tuple[int, int]:
-    """(prompt, completion) from a completion body, estimated if usage is missing."""
-    usage = data.get("usage") or {}
-    prompt = usage.get("prompt_tokens")
-    if prompt is None:
-        prompt = estimate_prompt_tokens(messages)
-    completion = usage.get("completion_tokens")
-    if completion is None:
-        choices = data.get("choices") or [{}]
-        text = str((choices[0].get("message") or {}).get("content") or "")
-        completion = estimate_text_tokens(text)
-    return int(prompt), int(completion)
 
 
 class RequestAccount:

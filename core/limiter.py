@@ -130,6 +130,7 @@ class TokenLimiter:
             raise ValueError("fail_mode must be 'open' or 'closed'")
         self.fail_mode = fail_mode
         self._now = now
+        self._redis = redis
         self._reserve = redis.register_script(RESERVE_LUA)
         self._reconcile = redis.register_script(RECONCILE_LUA)
 
@@ -175,6 +176,30 @@ class TokenLimiter:
             )
         except (RedisError, OSError) as exc:
             logger.warning("limiter: reconcile failed for %s (%s)", reservation.team_id, exc)
+
+    # Batch work does not use the per-minute bucket (see DECISIONS.md) but does
+    # count against the same monthly budget, through these two helpers.
+
+    async def monthly_used(self, team_id: str) -> int | None:
+        """Tokens used this month, or None if Redis is unavailable."""
+        try:
+            raw = await self._redis.get(month_key(team_id, self._now()))
+        except (RedisError, OSError) as exc:
+            logger.warning("limiter: cannot read monthly usage (%s)", exc)
+            return None
+        return int(raw or 0)
+
+    async def add_monthly(self, team_id: str, tokens: int) -> None:
+        if tokens <= 0:
+            return
+        key = month_key(team_id, self._now())
+        try:
+            async with self._redis.pipeline(transaction=True) as pipe:
+                pipe.incrby(key, tokens)
+                pipe.expire(key, MONTH_TTL_S)
+                await pipe.execute()
+        except (RedisError, OSError) as exc:
+            logger.warning("limiter: cannot record monthly usage (%s)", exc)
 
 
 def retry_after_header(seconds: float) -> str:

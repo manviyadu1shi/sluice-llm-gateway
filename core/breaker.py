@@ -12,6 +12,8 @@ learns about a dead provider on its own, which costs at most a few failed calls.
 The clock is injectable so the state machine can be tested without sleeping.
 """
 
+import asyncio
+import json
 import logging
 import time
 from collections import deque
@@ -133,3 +135,21 @@ class BreakerRegistry:
     def reset(self) -> None:
         for breaker in self._breakers.values():
             breaker.reset()
+
+
+async def publish_breakers(
+    redis: Any, registry: BreakerRegistry, instance: str, every_s: float = 2.0, ttl_s: int = 10
+) -> None:
+    """Copy this process's breaker states to Redis forever, for the dashboard.
+
+    Key `sluice:breakers:<instance>` expires after `ttl_s`, so a dead process
+    disappears from the dashboard on its own.
+    """
+    key = f"sluice:breakers:{instance}"
+    while True:
+        snapshot = {"instance": instance, "at": time.time(), **registry.snapshot()}
+        try:
+            await redis.set(key, json.dumps(snapshot), ex=ttl_s)
+        except Exception as exc:  # dashboards are best effort
+            logger.debug("could not publish breaker state: %s", exc)
+        await asyncio.sleep(every_s)

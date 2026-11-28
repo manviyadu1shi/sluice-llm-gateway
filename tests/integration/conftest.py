@@ -102,3 +102,70 @@ async def wait_for_event(
         if asyncio.get_running_loop().time() > deadline:
             raise AssertionError(f"no usage_events row for request {request_id}")
         await asyncio.sleep(0.1)
+
+
+# --- batch helpers -----------------------------------------------------------
+
+
+def jsonl(n: int, prefix: str = "q", **extra: object) -> str:
+    """A batch file with n short prompts."""
+    import json
+
+    lines = []
+    for i in range(n):
+        line = {
+            "custom_id": f"{prefix}{i}",
+            "messages": [{"role": "user", "content": f"{prefix} question {i}"}],
+            "max_tokens": 20,
+            **extra,
+        }
+        lines.append(json.dumps(line))
+    return "\n".join(lines)
+
+
+async def submit_batch(
+    gateway: httpx.AsyncClient, team: TeamKey, body: str, model: str | None = None
+) -> dict:
+    params = {"model": model} if model else None
+    resp = await gateway.post(
+        "/v1/batches",
+        content=body,
+        params=params,
+        headers={"Authorization": f"Bearer {team.key}"},
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+async def batch_status(gateway: httpx.AsyncClient, team: TeamKey, job_id: str) -> dict:
+    resp = await gateway.get(
+        f"/v1/batches/{job_id}", headers={"Authorization": f"Bearer {team.key}"}
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+async def wait_for_batch(
+    gateway: httpx.AsyncClient, team: TeamKey, job_id: str, timeout_s: float = 120
+) -> dict:
+    deadline = asyncio.get_running_loop().time() + timeout_s
+    while True:
+        try:
+            status = await batch_status(gateway, team, job_id)
+            if status["status"] == "completed":
+                return status
+        except httpx.HTTPError:
+            pass  # the gateway may be restarting
+        if asyncio.get_running_loop().time() > deadline:
+            raise AssertionError(f"batch {job_id} not completed after {timeout_s}s")
+        await asyncio.sleep(0.25)
+
+
+async def batch_results(gateway: httpx.AsyncClient, team: TeamKey, job_id: str) -> list[dict]:
+    import json
+
+    resp = await gateway.get(
+        f"/v1/batches/{job_id}/results", headers={"Authorization": f"Bearer {team.key}"}
+    )
+    assert resp.status_code == 200, resp.text
+    return [json.loads(line) for line in resp.text.splitlines() if line]

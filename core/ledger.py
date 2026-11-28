@@ -45,26 +45,31 @@ class UsageEvent:
     latency_ms: int
 
 
+def event_args(event: UsageEvent) -> tuple[Any, ...]:
+    """Parameters for INSERT_SQL, in order. Also used by batch workers, which insert
+    the ledger row in the same transaction as the batch result."""
+    return (
+        event.team_id,
+        event.key_id,
+        event.request_id,
+        event.model,
+        event.provider,
+        event.status,
+        event.cache_hit,
+        event.prompt_tokens,
+        event.completion_tokens,
+        event.cost_usd,
+        event.latency_ms,
+    )
+
+
 async def write_event(
     db: Executor, event: UsageEvent, attempts: int = 5, base_delay: float = 0.2
 ) -> bool:
     """Insert one event, retrying on failure. Returns True if it was written."""
     for attempt in range(1, attempts + 1):
         try:
-            await db.execute(
-                INSERT_SQL,
-                event.team_id,
-                event.key_id,
-                event.request_id,
-                event.model,
-                event.provider,
-                event.status,
-                event.cache_hit,
-                event.prompt_tokens,
-                event.completion_tokens,
-                event.cost_usd,
-                event.latency_ms,
-            )
+            await db.execute(INSERT_SQL, *event_args(event))
             return True
         except Exception as exc:  # any DB or network error is worth a retry
             if attempt == attempts:

@@ -33,7 +33,12 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    # volatile-lru only ever evicts keys with a TTL (cache entries, buckets), never
+    # the batch streams or scheduler counters. appendonly keeps them across restarts.
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru",
+              "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
     ports:
       - "127.0.0.1:6380:6379"  # exposed for the limiter tests; 6380 avoids a local Redis
     healthcheck:
@@ -91,5 +96,26 @@ services:
     healthcheck: *http-healthcheck
     mem_limit: 384m
 
+  worker:
+    <<: *python-service
+    command: ["python", "-m", "worker.main"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sluice}:${POSTGRES_PASSWORD:-sluice}@postgres:5432/${POSTGRES_DB:-sluice}
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      MODELS_CONFIG: /app/config/models.yaml
+      SCHEDULER_MODE: ${SCHEDULER_MODE:-fair}
+      LEASE_SECONDS: ${LEASE_SECONDS:-20}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      replicas: 2
+    stop_grace_period: 15s  # time to hand the current chunk back on shutdown
+    depends_on:
+      gateway:
+        condition: service_healthy  # the gateway has applied the migrations
+    mem_limit: 256m
+
 volumes:
   pgdata:
+  redisdata:
