@@ -1,11 +1,7 @@
-.git
-.venv
-.env
-.claude
-CLAUDE.md
-LEARNING.md
+# Keep the build context small: the image needs code and config, not docs,
+# local tooling folders or caches.
+.*
+!.streamlit
+**/*.md
 __pycache__
 *.pyc
-.pytest_cache
-.ruff_cache
-.DS_Store

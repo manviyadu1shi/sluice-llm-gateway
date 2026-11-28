@@ -8,12 +8,12 @@ Produced by `make bench` (`loadtest/bench.py`); every value comes from that run.
 
 | | |
 |---|---|
-| Date | 2026-11-28 13:34 UTC |
+| Date | 2026-11-28 14:20 UTC |
 | Machine | MacBook Air, Apple M5, 16 GB RAM |
 | OS | macOS 26.6.2 |
 | Containers | Docker 29.8.1, 10 CPUs, 7.7 GB memory for containers |
 | Topology | 2 gateway replicas, 2 batch workers, Postgres 16, Redis 7, mock-a, mock-b |
-| Code version | `035946f + uncommitted changes` |
+| Code version | `a7070db + uncommitted changes` |
 
 The load generator (Locust and the benchmark script) runs on the same laptop as the containers, so they share the same CPUs.
 
@@ -23,11 +23,11 @@ Locust, 50 simulated users for 30 s, spread over both gateway replicas (heavy : 
 
 | Requests | Count | Failures | Req/s | p50 (ms) | p95 (ms) | p99 (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| chat [heavy] | 18,543 | 0 | 624.8 | 43 | 85 | 150 |
-| chat [tiny-quota] | 207 | 0 | 7.0 | 35 | 110 | 120 |
-| chat [light] | 744 | 0 | 25.1 | 48 | 120 | 220 |
-| chat [tiny-quota] 429 (quota) | 563 | 0 | 20.1 | 29 | 61 | 130 |
-| All requests | 20,057 | 0 | 675.8 | 43 | 86 | 150 |
+| chat [heavy] | 19,987 | 0 | 673.9 | 42 | 75 | 100 |
+| chat [light] | 749 | 0 | 25.3 | 45 | 83 | 130 |
+| chat [tiny-quota] | 210 | 0 | 7.1 | 31 | 98 | 120 |
+| chat [tiny-quota] 429 (quota) | 574 | 0 | 20.7 | 28 | 41 | 57 |
+| All requests | 21,520 | 0 | 725.6 | 41 | 75 | 100 |
 
 `429 (quota)` rows are tiny-quota requests refused by its 600 tokens/minute limit. That is the quota working, so Locust counts them as successes. Percentiles come from Locust's response-time buckets (exact below 100 ms, 10 ms steps up to 1 s).
 
@@ -37,9 +37,9 @@ Locust, 50 simulated users for 30 s, spread over both gateway replicas (heavy : 
 
 | Path | Req/s | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Success |
 |---|---:|---:|---:|---:|---:|---:|
-| Straight to mock-a | 739 | 13.5 | 8.1 | 9.2 | 15.5 | 100.0% |
-| Through the gateway | 452 | 22.1 | 21.1 | 26.8 | 43.8 | 100.0% |
-| **Overhead** | | **+8.5** | **+13.1** | **+17.6** | **+28.3** | |
+| Straight to mock-a | 611 | 16.3 | 8.2 | 9.9 | 46.6 | 100.0% |
+| Through the gateway | 402 | 24.8 | 21.7 | 31.9 | 90.4 | 100.0% |
+| **Overhead** | | **+8.5** | **+13.4** | **+22.0** | **+43.8** | |
 
 p99 is set by the slowest 1% (about 20 of the 2,000 requests per path), on a laptop that is also running the load generator, so a single slow moment moves it. The p99 difference can even come out negative. Read p50 as the stable overhead figure.
 
@@ -49,14 +49,14 @@ Each row: 300 requests, 10 in flight, alternating between both gateways, after r
 
 | Injected failure | Fallback | Success | p50 (ms) | p95 (ms) | Served by | Calls reaching mock-a | Row took (s) |
 |---|---|---:|---:|---:|---|---:|---:|
-| No injected failure | on | 100.0% | 19.2 | 39.3 | mock-a 300 | 300 | 0.7 |
-| No injected failure | off | 100.0% | 19.9 | 40.2 | mock-a 300 | 300 | 0.7 |
-| mock-a down (HTTP 503 on every call) | on | 100.0% | 17.6 | 42.8 | mock-b 300 | 11 | 0.6 |
-| mock-a down (HTTP 503 on every call) | off | 0.0% | 14.9 | 39.0 | - | 10 | 0.6 |
-| mock-a fails 30% of calls (HTTP 500) | on | 100.0% | 16.1 | 77.0 | mock-a 23, mock-b 277 | 34 | 0.8 |
-| mock-a fails 30% of calls (HTTP 500) | off | 6.3% | 15.7 | 47.0 | mock-a 19 | 29 | 0.6 |
-| mock-a rate-limits every call (HTTP 429) | on | 100.0% | 19.6 | 44.2 | mock-b 300 | 10 | 0.7 |
-| mock-a rate-limits every call (HTTP 429) | off | 0.0% | 16.6 | 91.5 | - | 11 | 1.0 |
+| No injected failure | on | 100.0% | 18.1 | 42.8 | mock-a 300 | 300 | 0.7 |
+| No injected failure | off | 100.0% | 18.5 | 38.6 | mock-a 300 | 300 | 0.7 |
+| mock-a down (HTTP 503 on every call) | on | 100.0% | 17.9 | 38.5 | mock-b 300 | 10 | 0.6 |
+| mock-a down (HTTP 503 on every call) | off | 0.0% | 14.4 | 45.3 | - | 10 | 0.6 |
+| mock-a fails 30% of calls (HTTP 500) | on | 100.0% | 18.6 | 38.1 | mock-a 33, mock-b 267 | 43 | 0.6 |
+| mock-a fails 30% of calls (HTTP 500) | off | 7.7% | 14.5 | 36.0 | mock-a 23 | 33 | 0.5 |
+| mock-a rate-limits every call (HTTP 429) | on | 100.0% | 21.2 | 44.2 | mock-b 300 | 10 | 0.7 |
+| mock-a rate-limits every call (HTTP 429) | off | 0.0% | 15.3 | 29.3 | - | 10 | 0.6 |
 
 How to read this table:
 
@@ -70,8 +70,8 @@ A 1000-prompt job (50 chunks) from one team is running; a 20-prompt job (1 chunk
 
 | Scheduler | Small job waited (s) | Big-job chunks done when small job was submitted | …when small job finished | Big job total (s) |
 |---|---:|---:|---:|---:|
-| fair (Virtual Token Counter) | 0.54 | 4 | 6 | 7.70 |
-| fifo (baseline) | 6.96 | 3 | 50 | 7.51 |
+| fair (Virtual Token Counter) | 0.51 | 4 | 6 | 7.83 |
+| fifo (baseline) | 7.08 | 3 | 50 | 7.58 |
 
 ## Reproduce
 
@@ -80,4 +80,4 @@ make up
 make bench   # rewrites this file
 ```
 
-This run took 66 s.
+This run took 67 s.
