@@ -1,0 +1,38 @@
+# The multi-model strategy. Prices are made up and are in USD per 1,000 tokens.
+#
+#   mock-a  cheap and flaky      (first choice)
+#   mock-b  expensive, reliable  (backup)
+#   ollama  real local model     (last resort, runs on the host)
+#
+# `name` is what clients send as "model". `upstream_model` is what the provider expects.
+# `base_url_env` lets an environment variable override `base_url`.
+# `priority` and `fallback` are read now but only used by the router (Block 2).
+
+models:
+  - name: mock-a
+    provider: mock-a
+    base_url: http://mock-a:8000/v1
+    upstream_model: mock-a
+    input_price_per_1k: 0.0005
+    output_price_per_1k: 0.0015
+    priority: 1
+    fallback: [mock-b, ollama]
+
+  - name: mock-b
+    provider: mock-b
+    base_url: http://mock-b:8000/v1
+    upstream_model: mock-b
+    input_price_per_1k: 0.0030
+    output_price_per_1k: 0.0060
+    priority: 2
+    fallback: [ollama]
+
+  - name: ollama
+    provider: ollama
+    base_url: http://host.docker.internal:11434/v1
+    base_url_env: OLLAMA_BASE_URL
+    upstream_model: llama3.2:3b
+    input_price_per_1k: 0.0
+    output_price_per_1k: 0.0
+    priority: 3
+    fallback: []

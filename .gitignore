@@ -1,0 +1,10 @@
+CLAUDE.md
+.claude/
+LEARNING.md
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.DS_Store

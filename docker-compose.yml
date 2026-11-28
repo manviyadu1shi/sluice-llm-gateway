@@ -1,0 +1,95 @@
+name: sluice
+
+x-python-service: &python-service
+  build: .
+  image: sluice-app:latest
+  restart: unless-stopped
+
+x-healthcheck: &http-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+  interval: 5s
+  timeout: 3s
+  retries: 12
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sluice}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sluice}
+      POSTGRES_DB: ${POSTGRES_DB:-sluice}
+    ports:
+      - "127.0.0.1:5433:5432"  # host port 5433 so a local Postgres on 5432 does not clash
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:6380:6379"  # exposed for the limiter tests; 6380 avoids a local Redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 192m
+
+  mock-a:
+    <<: *python-service
+    command: ["uvicorn", "mock_provider.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      PROVIDER_NAME: mock-a
+    ports:
+      - "127.0.0.1:8101:8000"  # exposed so tests and chaos scripts can change its behavior
+    healthcheck: *http-healthcheck
+    mem_limit: 192m
+
+  mock-b:
+    <<: *python-service
+    command: ["uvicorn", "mock_provider.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      PROVIDER_NAME: mock-b
+    ports:
+      - "127.0.0.1:8102:8000"
+    healthcheck: *http-healthcheck
+    mem_limit: 192m
+
+  gateway:
+    <<: *python-service
+    command: ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sluice}:${POSTGRES_PASSWORD:-sluice}@postgres:5432/${POSTGRES_DB:-sluice}
+      REDIS_URL: redis://redis:6379/0
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-dev-admin-key}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      MODELS_CONFIG: /app/config/models.yaml
+      LIMITER_FAIL_MODE: ${LIMITER_FAIL_MODE:-open}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Ollama runs natively on the host
+    deploy:
+      replicas: 2  # two instances share one Redis bucket per team
+    ports:
+      - "127.0.0.1:8000-8001:8000"  # each replica gets one of these host ports
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mock-a:
+        condition: service_healthy
+      mock-b:
+        condition: service_healthy
+    healthcheck: *http-healthcheck
+    mem_limit: 384m
+
+volumes:
+  pgdata:
